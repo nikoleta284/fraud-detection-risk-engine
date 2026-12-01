@@ -8,6 +8,10 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
+from fraud_intelligence.data import NUMERIC_FEATURES
+from fraud_intelligence.monitoring import build_drift_report
+from fraud_intelligence.predict import score_transactions
+
 
 def apply_dashboard_style(project_name: str, icon: str) -> str:
     """Настройка темы, фирменной панели и навигации."""
@@ -162,10 +166,6 @@ def render_metrics(items: list[tuple[str, str, str | None]]) -> None:
     for column, (label, value, delta) in zip(columns, items):
         with column:
             st.metric(label, value, delta)
-
-from fraud_intelligence.data import NUMERIC_FEATURES
-from fraud_intelligence.monitoring import build_drift_report
-from fraud_intelligence.predict import score_transactions
 
 st.set_page_config(page_title="Контроль финансовых рисков", page_icon="🛡️", layout="wide")
 apply_dashboard_style("Fraud Risk Engine", "🛡️")
