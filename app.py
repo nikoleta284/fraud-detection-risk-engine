@@ -61,7 +61,12 @@ if not all(path.exists() for path in (model_path, metadata_path, reference_path,
 metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
 metrics = metadata["test_metrics"]
 st.sidebar.subheader("Сценарий")
-st.sidebar.write(f"Модель: **{metadata['model_name']}**")
+model_labels = {
+    "logistic_regression": "Логистическая регрессия",
+    "random_forest": "Случайный лес",
+    "hist_gradient_boosting": "Градиентный бустинг",
+}
+st.sidebar.write(f"Модель: **{model_labels.get(metadata['model_name'], metadata['model_name'])}**")
 st.sidebar.write(f"Порог риска: **{metadata['threshold']:.3f}**")
 
 c1, c2, c3, c4 = st.columns(4)
@@ -76,12 +81,31 @@ input_frame = pd.read_csv(upload) if upload is not None else source.drop(
     columns=["is_fraud"], errors="ignore"
 )
 scored = score_transactions(input_frame)
+merchant_translation = {
+    "grocery": "Продукты",
+    "electronics": "Электроника",
+    "travel": "Путешествия",
+    "digital_goods": "Цифровые товары",
+    "fuel": "Топливо",
+    "fashion": "Одежда и аксессуары",
+}
+channel_translation = {
+    "pos": "Терминал",
+    "ecommerce": "Интернет-магазин",
+    "mobile": "Мобильное приложение",
+}
+scored["категория_продавца"] = scored["merchant_category"].map(
+    merchant_translation
+).fillna(scored["merchant_category"])
+scored["канал_оплаты"] = scored["channel"].map(channel_translation).fillna(
+    scored["channel"]
+)
 
 st.subheader("Очередь проверки")
 high_risk = scored[scored["уровень_риска"].isin(["Высокий", "Критический"])]
 st.write(f"Операций для дополнительной проверки: **{len(high_risk):,}**")
 st.dataframe(
-    scored[["transaction_id", "timestamp", "amount", "merchant_category", "channel",
+    scored[["transaction_id", "timestamp", "amount", "категория_продавца", "канал_оплаты",
             "вероятность_мошенничества", "уровень_риска", "флаг_модели", "причины_риска"]].head(100),
     use_container_width=True,
 )
@@ -98,8 +122,22 @@ st.bar_chart(scored["уровень_риска"].value_counts())
 st.subheader("Факторы, влияющие на качество модели")
 importance_path = Path("reports/feature_importance.csv")
 if importance_path.exists():
+    feature_labels = {
+        "amount": "Сумма операции",
+        "hour": "Час операции",
+        "day_of_week": "День недели",
+        "account_age_days": "Возраст аккаунта",
+        "tx_count_1h": "Число операций за час",
+        "tx_count_24h": "Число операций за сутки",
+        "country_mismatch": "Несовпадение страны",
+        "device_new": "Новое устройство",
+        "card_present": "Наличие карты",
+        "merchant_category": "Категория продавца",
+        "channel": "Канал оплаты",
+    }
     importance = pd.read_csv(importance_path).head(10).sort_values("importance_mean")
-    st.bar_chart(importance.set_index("feature")["importance_mean"])
+    importance["Признак"] = importance["feature"].map(feature_labels).fillna(importance["feature"])
+    st.bar_chart(importance.set_index("Признак")["importance_mean"])
 
 st.subheader("Мониторинг изменения данных")
 reference = pd.read_csv(reference_path)
